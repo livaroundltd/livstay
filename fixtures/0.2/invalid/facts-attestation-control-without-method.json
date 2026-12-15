@@ -6,5 +6,6 @@
   "attestation_text_version": "draft-1",
   "attestation_text_hash": "QGEqtwzMXLaJA5Xe1eYBbPMgTLEA1A29SVgdsAVjteo",
   "verification_level": "control_verified",
-  "verification_method": null
+  "verification_method": null,
+  "iat": 1792497600
 }

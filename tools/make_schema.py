@@ -94,7 +94,7 @@ D["FactsAttestationClaims"] = obj({"home_id": {"type": "string", "pattern": "^ho
     "facts_version": I0, "facts_hash": HASH, "confirmed_at": TS,
     "attestation_text_version": {"type": "string", "minLength": 1}, "attestation_text_hash": HASH,
     "verification_level": {"enum": ["self_stated", "control_verified", "pms_verified"]},
-    "verification_method": {"enum": ["ical", "listing_code", "pms_connection", None]}}, extra=False)
+    "verification_method": {"enum": ["ical", "listing_code", "pms_connection", None]}, "iat": I0}, extra=False)
 D["FactsAttestationClaims"]["allOf"] = [
     {"if": {"properties": {"verification_level": {"const": "self_stated"}}},
      "then": {"properties": {"verification_method": {"const": None}}}},

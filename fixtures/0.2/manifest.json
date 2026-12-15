@@ -293,6 +293,21 @@
       "expect": "schema"
     },
     {
+      "file": "invalid/facts-attestation-without-iat.json",
+      "def": "FactsAttestationClaims",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/facts-attestation-signed-before-confirmed.json",
+      "def": "FactsAttestationClaims",
+      "expect": "claims"
+    },
+    {
+      "file": "invalid/home-attestation-signed-before-confirmed.json",
+      "def": "Home",
+      "expect": "claims"
+    },
+    {
       "file": "invalid/homes-page-summary-with-attestation.json",
       "def": "HomesPage",
       "expect": "schema"

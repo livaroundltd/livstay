@@ -1073,6 +1073,7 @@ Platform that publishes `keys` can issue one, and it signs with those keys (§13
 | `attestation_text_hash` | Yes | Base64url SHA-256 of that text's UTF-8 bytes, exactly as shown to the Host. |
 | `verification_level` | Yes | `self_stated`, `control_verified` or `pms_verified` (below). |
 | `verification_method` | Yes | `null` for `self_stated`; `ical` or `listing_code` for `control_verified`; `pms_connection` for `pms_verified`. |
+| `iat` | Yes | When the Host Platform signed the attestation, in integer seconds since the epoch. **MUST NOT** be earlier than `confirmed_at`. |
 
 **Verification levels.** The level says how the Host Platform established that the Host controls the
 source listing. It says nothing about whether each Fact is true: every Fact remains the Host's own

@@ -2038,6 +2038,11 @@ Platform that publishes <code>keys</code> can issue one, and it signs with those
 <td>Yes</td>
 <td><code>null</code> for <code>self_stated</code>; <code>ical</code> or <code>listing_code</code> for <code>control_verified</code>; <code>pms_connection</code> for <code>pms_verified</code>.</td>
 </tr>
+<tr>
+<td><code>iat</code></td>
+<td>Yes</td>
+<td>When the Host Platform signed the attestation, in integer seconds since the epoch. <strong>MUST NOT</strong> be earlier than <code>confirmed_at</code>.</td>
+</tr>
 </tbody>
 </table></div>
 <p><strong>Verification levels.</strong> The level says how the Host Platform established that the Host controls the

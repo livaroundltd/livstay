@@ -194,6 +194,7 @@ TEXT = ("I confirm that I have read each of the Facts shown for this home, that 
         "confirmation, under my name.")
 assert text_hash(TEXT) == "QGEqtwzMXLaJA5Xe1eYBbPMgTLEA1A29SVgdsAVjteo"  # the hash printed in Appendix E
 CONFIRMED = "2026-10-20T11:58:00Z"
+SIGNED_AT = 1792497600  # 2026-10-20T12:00:00Z, two minutes after the Host confirmed
 LISTING = "https://listings.example/rooms/4417"
 provenance = {"summary": {"source": "host", "confirmed_at": CONFIRMED},
               "parking": {"source": "listing", "source_url": LISTING, "confirmed_at": CONFIRMED},
@@ -205,7 +206,7 @@ provenance = {"summary": {"source": "host", "confirmed_at": CONFIRMED},
 def claims_for(h, level, method):
     return {"home_id": h["home_id"], "facts_version": h["facts"]["facts_version"], "facts_hash": facts_hash(h["facts"]),
             "confirmed_at": CONFIRMED, "attestation_text_version": "draft-1", "attestation_text_hash": text_hash(TEXT),
-            "verification_level": level, "verification_method": method}
+            "verification_level": level, "verification_method": method, "iat": SIGNED_AT}
 
 
 def attested(level, method, typ="livstay-facts+jws", claims=None):
@@ -252,6 +253,12 @@ put("invalid", "home-attestation-other-home", attested(None, None, claims=claims
 put("invalid", "facts-attestation-self-stated-with-method", claims_for(home, "self_stated", "ical"), "FactsAttestationClaims", "schema")
 put("invalid", "facts-attestation-control-without-method", claims_for(home, "control_verified", None), "FactsAttestationClaims", "schema")
 put("invalid", "facts-attestation-pms-by-ical", claims_for(home, "pms_verified", "ical"), "FactsAttestationClaims", "schema")
+bad = claims_for(home, "self_stated", None); bad.pop("iat")
+put("invalid", "facts-attestation-without-iat", bad, "FactsAttestationClaims", "schema")
+put("invalid", "facts-attestation-signed-before-confirmed", claims_for(home, "self_stated", None) | {"iat": SIGNED_AT - 3600},
+    "FactsAttestationClaims", "claims")
+put("invalid", "home-attestation-signed-before-confirmed",
+    attested(None, None, claims=claims_for(home, "control_verified", "ical") | {"iat": SIGNED_AT - 3600}), "Home", "claims")
 # invalid: summaries in a page leave both members out (§6.1)
 put("invalid", "homes-page-summary-with-attestation", {"homes": [{k: v for k, v in attested("self_stated", None).items() if k != "facts_provenance"}], "next_cursor": None}, "HomesPage", "schema")
 put("invalid", "homes-page-summary-with-provenance", {"homes": [{k: v for k, v in attested("self_stated", None).items() if k != "facts_attestation"}], "next_cursor": None}, "HomesPage", "schema")

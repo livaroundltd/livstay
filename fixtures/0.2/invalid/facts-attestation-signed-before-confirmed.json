@@ -1,0 +1,11 @@
+{
+  "home_id": "home_7Qp2",
+  "facts_version": 9,
+  "facts_hash": "8bG5C_bZCuZRDylFhBt5cWoRSnsPxlVClWWjDKLshpM",
+  "confirmed_at": "2026-10-20T11:58:00Z",
+  "attestation_text_version": "draft-1",
+  "attestation_text_hash": "QGEqtwzMXLaJA5Xe1eYBbPMgTLEA1A29SVgdsAVjteo",
+  "verification_level": "self_stated",
+  "verification_method": null,
+  "iat": 1792494000
+}

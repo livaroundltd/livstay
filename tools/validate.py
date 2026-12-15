@@ -6,7 +6,7 @@
 
 Needs: pip install jsonschema cryptography
 """
-import json, os, sys
+import datetime as dt, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from jsonschema import Draft202012Validator, FormatChecker
 from livstay_jws import verify, verify_quote, facts_hash, VerifyError
@@ -31,6 +31,15 @@ NOT_FACTS = {"rating", "ratings", "review", "reviews", "review_count", "review_s
              "superhost", "guest_favourite", "guest_favorite"}
 
 
+def claims_problems(claims):
+    """§13.7: an attestation is signed after the confirmation it states, never before."""
+    confirmed = dt.datetime.strptime(claims["confirmed_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) \
+        if "." not in claims["confirmed_at"] else dt.datetime.fromisoformat(claims["confirmed_at"].replace("Z", "+00:00"))
+    if claims["iat"] < int(confirmed.timestamp()):
+        return [f"iat {claims['iat']} is earlier than confirmed_at {claims['confirmed_at']}"]
+    return []
+
+
 def home_problems(home, jwks=None):
     """Cross-field rules for a Home (§6.2, §6.2.1, §13.7). Returns (stage, problems) or ('valid', [])."""
     facts = home["facts"]
@@ -50,6 +59,9 @@ def home_problems(home, jwks=None):
     errs = schema_errors("FactsAttestationClaims", claims)
     if errs:
         return "schema", [f"facts_attestation: {x}" for x in errs]
+    errs = claims_problems(claims)
+    if errs:
+        return "claims", [f"facts_attestation: {x}" for x in errs]
     p = []
     if claims["home_id"] != home["home_id"]:
         p.append(f"facts_attestation: home_id {claims['home_id']!r} is not this Home ({home['home_id']!r})")
@@ -74,6 +86,10 @@ def check(defname, obj, jwks=None, quote=None, typ=None):
         p = quote_problems(obj)
         if p:
             return "reconcile", p
+    if defname == "FactsAttestationClaims":
+        p = claims_problems(obj)
+        if p:
+            return "claims", p
     if defname == "Home":
         stage, p = home_problems(obj, jwks)
         if p:
