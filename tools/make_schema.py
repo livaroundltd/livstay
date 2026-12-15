@@ -10,6 +10,8 @@ DATE = {"type": "string", "format": "date", "pattern": r"^\d{4}-\d{2}-\d{2}$"}
 HHMM = {"type": "string", "pattern": r"^([01]\d|2[0-3]):[0-5]\d$"}
 URI = {"type": "string", "format": "uri", "pattern": r"^(https://|http://(localhost|127\.0\.0\.1)[:/])"}
 ARR = lambda x, **k: {"type": "array", "items": x, **k}
+JWS = {"type": "string", "pattern": r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$"}
+HASH = {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}  # base64url SHA-256, unpadded
 def obj(props, req=None, extra=True):
     o = {"type": "object", "properties": props, "required": req if req is not None else list(props)}
     if not extra: o["additionalProperties"] = False
@@ -75,10 +77,36 @@ D["Home"] = obj({"home_id": {"type": "string", "pattern": "^home_[A-Za-z0-9_-]+$
     "host": R("Host"), "facts": R("Facts"), "terms": R("Terms"), "protection": R("Protection"),
     "photos": ARR(obj({"url": URI, "caption": S, "taken_on": DATE}, ["url", "caption"]), minItems=1),
     "photos_updated_at": TS, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
-    "attestations": ARR(S), "updated_at": TS},
+    "attestations": ARR(S), "facts_provenance": R("FactsProvenance"), "facts_attestation": JWS,
+    "updated_at": TS},
     ["home_id", "name", "url", "time_zone", "description", "location", "host", "facts", "terms",
      "protection", "photos", "photos_updated_at", "currency", "updated_at"])
-D["HomesPage"] = obj({"homes": ARR(R("Home")), "next_cursor": {"type": ["string", "null"]}})
+# §6.2.1: one entry per Facts member (any but facts_version); a listing source names its page. That every key is a member
+# actually present in `facts` is a cross-field rule, checked by tools/validate.py.
+PROVENANCE_ENTRY = obj({"source": {"enum": ["host", "listing", "pms", "terms"]}, "source_url": URI, "confirmed_at": TS},
+                       ["source", "confirmed_at"], extra=False)
+PROVENANCE_ENTRY["if"] = {"properties": {"source": {"const": "listing"}}}
+PROVENANCE_ENTRY["then"] = {"required": ["source_url"]}
+D["FactsProvenance"] = {"type": "object", "propertyNames": {"not": {"const": "facts_version"}},
+                        "additionalProperties": PROVENANCE_ENTRY}
+# §13.7: the claims of a `livstay-facts+jws`. The level and the method go together.
+D["FactsAttestationClaims"] = obj({"home_id": {"type": "string", "pattern": "^home_[A-Za-z0-9_-]+$"},
+    "facts_version": I0, "facts_hash": HASH, "confirmed_at": TS,
+    "attestation_text_version": {"type": "string", "minLength": 1}, "attestation_text_hash": HASH,
+    "verification_level": {"enum": ["self_stated", "control_verified", "pms_verified"]},
+    "verification_method": {"enum": ["ical", "listing_code", "pms_connection", None]}}, extra=False)
+D["FactsAttestationClaims"]["allOf"] = [
+    {"if": {"properties": {"verification_level": {"const": "self_stated"}}},
+     "then": {"properties": {"verification_method": {"const": None}}}},
+    {"if": {"properties": {"verification_level": {"const": "control_verified"}}},
+     "then": {"properties": {"verification_method": {"enum": ["ical", "listing_code"]}}}},
+    {"if": {"properties": {"verification_level": {"const": "pms_verified"}}},
+     "then": {"properties": {"verification_method": {"const": "pms_connection"}}}}]
+# §6.1: a Home summary in a page is the Home without facts.faq, attestations, facts_provenance and facts_attestation.
+SUMMARY = {"allOf": [R("Home"), {"not": {"anyOf": [
+    {"required": ["attestations"]}, {"required": ["facts_provenance"]}, {"required": ["facts_attestation"]},
+    {"required": ["facts"], "properties": {"facts": {"required": ["faq"]}}}]}}]}
+D["HomesPage"] = obj({"homes": ARR(SUMMARY), "next_cursor": {"type": ["string", "null"]}})
 D["Availability"] = obj({"home_id": S, "time_zone": S, "currency": S,
     "days": ARR(obj({"date": DATE, "available": B, "min_nights": {"type": "integer", "minimum": 1},
                      "closed_to_arrival": B, "closed_to_departure": B, "nightly": R("Money")})),

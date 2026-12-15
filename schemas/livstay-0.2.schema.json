@@ -736,6 +736,13 @@
             "type": "string"
           }
         },
+        "facts_provenance": {
+          "$ref": "#/$defs/FactsProvenance"
+        },
+        "facts_attestation": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+        },
         "updated_at": {
           "type": "string",
           "format": "date-time",
@@ -759,13 +766,207 @@
         "updated_at"
       ]
     },
+    "FactsProvenance": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "const": "facts_version"
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "enum": [
+              "host",
+              "listing",
+              "pms",
+              "terms"
+            ]
+          },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1)[:/])"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "source",
+          "confirmed_at"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "source": {
+              "const": "listing"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "source_url"
+          ]
+        }
+      }
+    },
+    "FactsAttestationClaims": {
+      "type": "object",
+      "properties": {
+        "home_id": {
+          "type": "string",
+          "pattern": "^home_[A-Za-z0-9_-]+$"
+        },
+        "facts_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "facts_hash": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "attestation_text_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attestation_text_hash": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "verification_level": {
+          "enum": [
+            "self_stated",
+            "control_verified",
+            "pms_verified"
+          ]
+        },
+        "verification_method": {
+          "enum": [
+            "ical",
+            "listing_code",
+            "pms_connection",
+            null
+          ]
+        }
+      },
+      "required": [
+        "home_id",
+        "facts_version",
+        "facts_hash",
+        "confirmed_at",
+        "attestation_text_version",
+        "attestation_text_hash",
+        "verification_level",
+        "verification_method"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verification_level": {
+                "const": "self_stated"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verification_method": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verification_level": {
+                "const": "control_verified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verification_method": {
+                "enum": [
+                  "ical",
+                  "listing_code"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verification_level": {
+                "const": "pms_verified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verification_method": {
+                "const": "pms_connection"
+              }
+            }
+          }
+        }
+      ]
+    },
     "HomesPage": {
       "type": "object",
       "properties": {
         "homes": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Home"
+            "allOf": [
+              {
+                "$ref": "#/$defs/Home"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "attestations"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "facts_provenance"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "facts_attestation"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "facts"
+                      ],
+                      "properties": {
+                        "facts": {
+                          "required": [
+                            "faq"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
           }
         },
         "next_cursor": {

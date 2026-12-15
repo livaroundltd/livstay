@@ -196,6 +196,111 @@
       "file": "invalid/booking-terms-differ-from-quote.json",
       "def": "BookingOperation",
       "expect": "quote_binding"
+    },
+    {
+      "file": "valid/home-facts-self-stated.json",
+      "def": "Home",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/home-facts-control-verified.json",
+      "def": "Home",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/home-facts-pms-verified.json",
+      "def": "Home",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/facts-attestation-claims-listing-code.json",
+      "def": "FactsAttestationClaims",
+      "expect": "valid"
+    },
+    {
+      "file": "invalid/home-provenance-listing-without-url.json",
+      "def": "Home",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/home-provenance-unknown-source.json",
+      "def": "Home",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/home-provenance-for-facts-version.json",
+      "def": "Home",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/home-provenance-field-not-in-facts.json",
+      "def": "Home",
+      "expect": "provenance"
+    },
+    {
+      "file": "invalid/home-facts-with-rating.json",
+      "def": "Home",
+      "expect": "facts_content"
+    },
+    {
+      "file": "invalid/home-facts-with-badges.json",
+      "def": "Home",
+      "expect": "facts_content"
+    },
+    {
+      "file": "invalid/home-attestation-wrong-typ.json",
+      "def": "Home",
+      "expect": "signature"
+    },
+    {
+      "file": "invalid/home-attestation-tampered.json",
+      "def": "Home",
+      "expect": "signature"
+    },
+    {
+      "file": "invalid/home-attestation-unknown-level.json",
+      "def": "Home",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/home-attestation-facts-changed.json",
+      "def": "Home",
+      "expect": "attestation_binding"
+    },
+    {
+      "file": "invalid/home-attestation-stale-version.json",
+      "def": "Home",
+      "expect": "attestation_binding"
+    },
+    {
+      "file": "invalid/home-attestation-other-home.json",
+      "def": "Home",
+      "expect": "attestation_binding"
+    },
+    {
+      "file": "invalid/facts-attestation-self-stated-with-method.json",
+      "def": "FactsAttestationClaims",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/facts-attestation-control-without-method.json",
+      "def": "FactsAttestationClaims",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/facts-attestation-pms-by-ical.json",
+      "def": "FactsAttestationClaims",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/homes-page-summary-with-attestation.json",
+      "def": "HomesPage",
+      "expect": "schema"
+    },
+    {
+      "file": "invalid/homes-page-summary-with-provenance.json",
+      "def": "HomesPage",
+      "expect": "schema"
     }
   ]
 }

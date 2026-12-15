@@ -4,7 +4,7 @@ Usage: python3 tools/make_fixtures.py [--new-key]
 """
 import copy, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from livstay_jws import sign, terms_hash, b64u
+from livstay_jws import sign, terms_hash, facts_hash, text_hash, b64u
 from cryptography.hazmat.primitives.asymmetric import ec
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -185,6 +185,76 @@ put("valid", "change-request", {"check_out": "2027-01-04"}, "ChangeRequest")
 put("valid", "mismatch-report", {"facts_version": 9, "field": "facts.parking", "description": "Page says one car; facts say two."}, "MismatchReport")
 bad_op = copy.deepcopy(op); bad_op["terms"]["livstay"]["total"] = M("119500.00")
 put("invalid", "booking-terms-differ-from-quote", bad_op, "BookingOperation", "quote_binding")
+
+# Facts provenance and attestation (§6.2.1, §13.7, Appendix E). Added after 0.2 was published, so they come last and every
+# fixture above keeps its place in the manifest.
+TEXT = ("I confirm that I have read each of the Facts shown for this home, that they are true to the best of my knowledge "
+        "today, and that I will correct them when anything changes. I understand that travellers and their agents rely on "
+        "these Facts when they choose and book this home, and that my Host Platform will publish them, with this "
+        "confirmation, under my name.")
+assert text_hash(TEXT) == "QGEqtwzMXLaJA5Xe1eYBbPMgTLEA1A29SVgdsAVjteo"  # the hash printed in Appendix E
+CONFIRMED = "2026-10-20T11:58:00Z"
+LISTING = "https://listings.example/rooms/4417"
+provenance = {"summary": {"source": "host", "confirmed_at": CONFIRMED},
+              "parking": {"source": "listing", "source_url": LISTING, "confirmed_at": CONFIRMED},
+              "house_rules": {"source": "listing", "source_url": LISTING, "confirmed_at": CONFIRMED},
+              "internet": {"source": "pms", "confirmed_at": CONFIRMED},
+              "cancellation": {"source": "terms", "confirmed_at": CONFIRMED}}
+
+
+def claims_for(h, level, method):
+    return {"home_id": h["home_id"], "facts_version": h["facts"]["facts_version"], "facts_hash": facts_hash(h["facts"]),
+            "confirmed_at": CONFIRMED, "attestation_text_version": "draft-1", "attestation_text_hash": text_hash(TEXT),
+            "verification_level": level, "verification_method": method}
+
+
+def attested(level, method, typ="livstay-facts+jws", claims=None):
+    h = copy.deepcopy(home)
+    h["facts_provenance"] = copy.deepcopy(provenance)
+    h["facts_attestation"] = sign(claims or claims_for(home, level, method), priv, typ)
+    return h
+
+
+put("valid", "home-facts-self-stated", attested("self_stated", None), "Home")
+put("valid", "home-facts-control-verified", attested("control_verified", "ical"), "Home")
+put("valid", "home-facts-pms-verified", attested("pms_verified", "pms_connection"), "Home")
+put("valid", "facts-attestation-claims-listing-code", claims_for(home, "control_verified", "listing_code"), "FactsAttestationClaims")
+
+# invalid: provenance
+bad = attested("self_stated", None); bad["facts_provenance"]["parking"].pop("source_url")
+put("invalid", "home-provenance-listing-without-url", bad, "Home", "schema")
+bad = attested("self_stated", None); bad["facts_provenance"]["summary"]["source"] = "ai_draft"
+put("invalid", "home-provenance-unknown-source", bad, "Home", "schema")
+bad = attested("self_stated", None); bad["facts_provenance"]["facts_version"] = {"source": "host", "confirmed_at": CONFIRMED}
+put("invalid", "home-provenance-for-facts-version", bad, "Home", "schema")
+bad = attested("self_stated", None); bad["facts_provenance"]["water_backup"] = {"source": "host", "confirmed_at": CONFIRMED}
+put("invalid", "home-provenance-field-not-in-facts", bad, "Home", "provenance")
+# invalid: what Facts may say
+bad = copy.deepcopy(home); bad["facts"]["rating"] = "4.92 from 118 guest reviews"
+put("invalid", "home-facts-with-rating", bad, "Home", "facts_content")
+bad = copy.deepcopy(home); bad["facts"]["badges"] = ["Guest favourite"]
+put("invalid", "home-facts-with-badges", bad, "Home", "facts_content")
+# invalid: the attestation's signature and claims
+put("invalid", "home-attestation-wrong-typ", attested("self_stated", None, typ="livstay-receipt+jws"), "Home", "signature")
+bad = attested("pms_verified", "pms_connection")
+h64, _, s64 = bad["facts_attestation"].split(".")
+bad["facts_attestation"] = f"{h64}.{b64u(json.dumps(claims_for(home, 'pms_verified', 'pms_connection') | {'verification_level': 'control_verified', 'verification_method': 'ical'}).encode())}.{s64}"
+put("invalid", "home-attestation-tampered", bad, "Home", "signature")
+put("invalid", "home-attestation-unknown-level", attested(None, None, claims=claims_for(home, "inspected", None)), "Home", "schema")
+# invalid: an attestation for other Facts
+bad = attested("control_verified", "ical"); bad["facts"]["parking"] = "One car on the street."
+put("invalid", "home-attestation-facts-changed", bad, "Home", "attestation_binding")
+bad = attested("control_verified", "ical"); bad["facts"]["facts_version"] = 10
+put("invalid", "home-attestation-stale-version", bad, "Home", "attestation_binding")
+put("invalid", "home-attestation-other-home", attested(None, None, claims=claims_for(home, "self_stated", None) | {"home_id": "home_other"}),
+    "Home", "attestation_binding")
+# invalid: level and method go together
+put("invalid", "facts-attestation-self-stated-with-method", claims_for(home, "self_stated", "ical"), "FactsAttestationClaims", "schema")
+put("invalid", "facts-attestation-control-without-method", claims_for(home, "control_verified", None), "FactsAttestationClaims", "schema")
+put("invalid", "facts-attestation-pms-by-ical", claims_for(home, "pms_verified", "ical"), "FactsAttestationClaims", "schema")
+# invalid: summaries in a page leave both members out (§6.1)
+put("invalid", "homes-page-summary-with-attestation", {"homes": [{k: v for k, v in attested("self_stated", None).items() if k != "facts_provenance"}], "next_cursor": None}, "HomesPage", "schema")
+put("invalid", "homes-page-summary-with-provenance", {"homes": [{k: v for k, v in attested("self_stated", None).items() if k != "facts_attestation"}], "next_cursor": None}, "HomesPage", "schema")
 
 json.dump({"revision": "0.2", "keys": "keys.json", "quote": "valid/quote.json", "fixtures": manifest},
           open(os.path.join(F, "manifest.json"), "w"), indent=2)

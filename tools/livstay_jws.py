@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, utils
 from cryptography.exceptions import InvalidSignature
 
-TYPS = {"livstay-quote+jws", "livstay-receipt+jws", "livstay-answer+jws"}
+TYPS = {"livstay-quote+jws", "livstay-receipt+jws", "livstay-answer+jws", "livstay-facts+jws"}
 ALLOWED_ALGS = {"ES256", "EdDSA"}
 
 
@@ -51,6 +51,16 @@ def canonical(obj) -> bytes:
 
 def terms_hash(terms_livstay) -> str:
     return b64u(hashlib.sha256(canonical(terms_livstay)).digest())
+
+
+def facts_hash(facts) -> str:
+    """§13.7: base64url SHA-256 of the canonical form of the Home's whole `facts` object."""
+    return b64u(hashlib.sha256(canonical(facts)).digest())
+
+
+def text_hash(text: str) -> str:
+    """§13.7: base64url SHA-256 of the confirmation text's UTF-8 bytes, exactly as shown to the Host."""
+    return b64u(hashlib.sha256(text.encode("utf-8")).digest())
 
 
 def _public_key(jwk):
