@@ -1,6 +1,7 @@
 """A minimal Level 1 Host Platform for trying tools/conformance.py and agent code locally.
 
   python3 tools/mock_host.py 8765     # then: python3 tools/conformance.py http://localhost:8765
+  python3 tools/mock_host.py 8765 --home valid/home-facts-control-verified.json   # serve another Home fixture
 
 Serves one Home from the fixtures and signs Quotes with the published TEST key. Not for production.
 """
@@ -14,7 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = os.path.join(ROOT, "fixtures", "0.2")
 PRIV = json.load(open(os.path.join(F, "TEST-ONLY-signing-key.jwk.json")))
 KEYS = json.load(open(os.path.join(F, "keys.json")))
-HOME = json.load(open(os.path.join(F, "valid", "home.json")))
+HOME = json.load(open(os.path.join(F, sys.argv[sys.argv.index("--home") + 1] if "--home" in sys.argv else "valid/home.json")))
+# §6.1: the list carries the Home summary, which leaves out facts.faq, attestations, facts_provenance and facts_attestation.
+SUMMARY = {k: v for k, v in HOME.items() if k not in ("attestations", "facts_provenance", "facts_attestation")}
+SUMMARY["facts"] = {k: v for k, v in HOME["facts"].items() if k != "faq"}
 REV, QUOTES = "0.2", {}
 NIGHTLY, CLEANING = Decimal("18000.00"), Decimal("3500.00")
 
@@ -63,7 +67,7 @@ class H(BaseHTTPRequestHandler):
         if not self.rev_ok():
             return
         if p == "/livstay/v0/homes":
-            return self.send(200, {"homes": [HOME], "next_cursor": None})
+            return self.send(200, {"homes": [SUMMARY], "next_cursor": None})
         if p == f"/livstay/v0/homes/{HOME['home_id']}":
             return self.send(200, HOME)
         if p == f"/livstay/v0/homes/{HOME['home_id']}/availability":
@@ -126,6 +130,6 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8765
     print(f"Mock LivStay Host Platform on http://localhost:{port}")
     ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

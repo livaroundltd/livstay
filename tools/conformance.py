@@ -8,7 +8,7 @@ Needs: pip install jsonschema cryptography
 """
 import datetime as dt, json, os, sys, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from validate import schema_errors
+from validate import schema_errors, home_problems
 from livstay_jws import verify_quote, canonical, VerifyError
 from reconcile import quote_problems
 
@@ -95,11 +95,26 @@ def main(origin):
         check("L0.10", "at least one Home is published", bool(page and page.get("homes")))
         return
     homes = page["homes"][:3]
+    jwks = None  # fetched once, the first time a Home carries a Facts attestation
     for i, hm in enumerate(homes):
         s, _, one = http("GET", f"{ep}/homes/{hm['home_id']}")
-        schema(f"L0.11.{i}", f"GET /homes/{hm['home_id']} matches Home", "Home", one if s == 200 else {})
-        if s == 200:
-            check(f"L0.12.{i}", "Facts cancellation sentence is present", bool(one["facts"]["cancellation"].strip()))
+        if not schema(f"L0.11.{i}", f"GET /homes/{hm['home_id']} matches Home", "Home", one if s == 200 else {}):
+            continue
+        check(f"L0.12.{i}", "Facts cancellation sentence is present", bool(one["facts"]["cancellation"].strip()))
+        # §6.2, §6.2.1, §13.7: no reviews or ratings in Facts, provenance names real Facts, and an attestation verifies
+        # against the published keys and describes exactly these Facts. The rules are validate.py's.
+        if "facts_attestation" in one and jwks is None:
+            if not check(f"L0.14.{i}", "a Facts attestation is issued by a Host Platform that publishes keys", bool(ext.get("keys")),
+                         "the Home carries facts_attestation but the extension entry advertises no keys"):
+                continue
+            ks, _, jwks = http("GET", ext["keys"], rev=None)
+            if not check(f"L0.15.{i}", "keys can be fetched to verify the Facts attestation", ks == 200 and isinstance(jwks, dict),
+                         f"status {ks}"):
+                jwks = None
+                continue
+        stage, probs = home_problems(one, jwks)
+        check(f"L0.16.{i}", "Facts, provenance and attestation hold" if "facts_attestation" in one else "Facts and provenance hold",
+              stage == "valid", f"{stage}: {probs[0]}" if probs else "")
     s, _, err = http("GET", ep + "/homes", rev="9.9")
     check("L0.13", "unknown revision is refused with revision_unsupported",
           s == 400 and isinstance(err, dict) and err.get("error") == "revision_unsupported" and REV in err.get("supported", []),
