@@ -33,9 +33,10 @@ NOT_FACTS = {"rating", "ratings", "review", "reviews", "review_count", "review_s
 
 def claims_problems(claims):
     """§13.7: an attestation is signed after the confirmation it states, never before."""
-    confirmed = dt.datetime.strptime(claims["confirmed_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) \
-        if "." not in claims["confirmed_at"] else dt.datetime.fromisoformat(claims["confirmed_at"].replace("Z", "+00:00"))
-    if claims["iat"] < int(confirmed.timestamp()):
+    # Compare the exact instant: truncating a fractional confirmed_at to whole seconds would let an attestation
+    # signed up to a second before the confirmation pass.
+    confirmed = dt.datetime.fromisoformat(claims["confirmed_at"].replace("Z", "+00:00"))
+    if claims["iat"] < confirmed.timestamp():
         return [f"iat {claims['iat']} is earlier than confirmed_at {claims['confirmed_at']}"]
     return []
 

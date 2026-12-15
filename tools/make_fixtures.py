@@ -257,6 +257,10 @@ bad = claims_for(home, "self_stated", None); bad.pop("iat")
 put("invalid", "facts-attestation-without-iat", bad, "FactsAttestationClaims", "schema")
 put("invalid", "facts-attestation-signed-before-confirmed", claims_for(home, "self_stated", None) | {"iat": SIGNED_AT - 3600},
     "FactsAttestationClaims", "claims")
+# iat is whole seconds, confirmed_at may not be: half a second early is still early
+put("invalid", "facts-attestation-signed-half-second-early",
+    claims_for(home, "self_stated", None) | {"confirmed_at": "2026-10-20T12:00:00.500Z", "iat": SIGNED_AT},
+    "FactsAttestationClaims", "claims")
 put("invalid", "home-attestation-signed-before-confirmed",
     attested(None, None, claims=claims_for(home, "control_verified", "ical") | {"iat": SIGNED_AT - 3600}), "Home", "claims")
 # invalid: summaries in a page leave both members out (§6.1)

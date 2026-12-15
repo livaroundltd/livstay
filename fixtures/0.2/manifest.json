@@ -303,6 +303,11 @@
       "expect": "claims"
     },
     {
+      "file": "invalid/facts-attestation-signed-half-second-early.json",
+      "def": "FactsAttestationClaims",
+      "expect": "claims"
+    },
+    {
       "file": "invalid/home-attestation-signed-before-confirmed.json",
       "def": "Home",
       "expect": "claims"
